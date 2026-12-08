@@ -1,3 +1,4 @@
+import React from "react";
 import { events } from "@/data/events";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -5,6 +6,43 @@ import { ArrowLeft, Clock, MapPin } from "lucide-react";
 import fs from 'fs';
 import path from 'path';
 import ImageGallery from "@/components/ImageGallery";
+
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return <strong key={idx} className="font-semibold text-charcoal">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderFullDescription(text: string) {
+  const blocks = text.trim().split(/\n\n+/);
+  return blocks.map((block, blockIdx) => {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    const isList = lines.length > 0 && lines.every((l) => l.startsWith("* ") || l.startsWith("- "));
+
+    if (isList) {
+      return (
+        <ul key={blockIdx} className="list-disc pl-6 space-y-2 text-lg leading-relaxed my-4">
+          {lines.map((line, lineIdx) => (
+            <li key={lineIdx}>{renderInlineFormatting(line.slice(2))}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    return (
+      <p key={blockIdx} className="text-lg leading-relaxed whitespace-pre-line mb-4 last:mb-0">
+        {renderInlineFormatting(block)}
+      </p>
+    );
+  });
+}
 
 export async function generateStaticParams() {
   return events.map((event) => ({
@@ -83,7 +121,11 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
           )}
 
           <div className="prose max-w-none text-charcoal">
-            <p className="text-lg leading-relaxed whitespace-pre-line">{event.description}</p>
+            {event.fullDescription ? (
+              <div>{renderFullDescription(event.fullDescription)}</div>
+            ) : (
+              <p className="text-lg leading-relaxed whitespace-pre-line">{event.description}</p>
+            )}
 
             {event.sponsorLogo && (
               <div className="my-8 p-5 rounded-xl bg-gray-50 border border-border flex flex-col sm:flex-row items-center gap-5">
